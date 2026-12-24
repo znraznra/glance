@@ -237,6 +237,8 @@ enum Message {
     EditToggle,
     /// Applies an edit to the open picture and saves it as a copy.
     Edit(Edit),
+    /// Opens the picture in Lapin UX's snip editor to draw on it.
+    MarkUp,
     /// The picture that was edited, and where the result went.
     Edited(PathBuf, Result<Saved, String>),
     /// The grid was scrolled; near the bottom it shows more tiles.
@@ -356,6 +358,8 @@ struct App {
     notice: Option<String>,
     /// The viewer's edit buttons are showing.
     edit_open: bool,
+    /// Lapin UX's snip editor, when it is installed (the Mark up button).
+    markup_editor: Option<PathBuf>,
     /// Some folders could not be read (apart from a scan that only stopped early).
     read_errors: bool,
     /// The picture whose full-size decode failed.
@@ -1307,6 +1311,25 @@ enum Edit {
 }
 
 /// Applies one edit. Crops keep the middle of the picture.
+/// Lapin UX's snip editor (znraznra/lapin-ux#78). Glance offers Mark up only
+/// when it is installed, so Glance on its own never shows a dead button.
+const MARKUP_EDITOR: &str = "lapin-ux-snip-editor";
+
+/// The first executable file called `name` in `PATH`.
+fn find_program(name: &str) -> Option<PathBuf> {
+    find_in_path(name, &std::env::var_os("PATH")?)
+}
+
+/// The first executable file called `name` in the folders of `path`, a list
+/// like `PATH`. Relative folders are skipped.
+fn find_in_path(name: &str, path: &std::ffi::OsStr) -> Option<PathBuf> {
+    use std::os::unix::fs::PermissionsExt;
+    std::env::split_paths(path)
+        .filter(|dir| dir.is_absolute())
+        .map(|dir| dir.join(name))
+        .find(|p| std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0))
+}
+
 fn edit_image(img: image::DynamicImage, edit: Edit) -> image::DynamicImage {
     let crop = |img: image::DynamicImage, rw: u32, rh: u32| {
         let (w, h) = (img.width(), img.height());
@@ -2098,6 +2121,7 @@ impl cosmic::Application for App {
             scanning: true,
             notice: None,
             edit_open: false,
+            markup_editor: find_program(MARKUP_EDITOR),
             read_errors: false,
             favorites_unsaved: false,
             failed: None,
@@ -3113,6 +3137,26 @@ impl cosmic::Application for App {
                     cosmic::Action::App(Message::Rotated(path, done))
                 });
             }
+            Message::MarkUp => {
+                let Some(editor) = self.markup_editor.clone() else { return Task::none() };
+                let Some(path) = self.viewing.clone().filter(|p| !vault::is_vault_path(p)) else { return Task::none() };
+                self.slideshow = false;
+                // The editor is its own app: Glance never holds the picture
+                // open for it, and it saves its result as a new file.
+                match std::process::Command::new(&editor).arg(&path).spawn() {
+                    Ok(mut child) => {
+                        self.notice = None;
+                        // Wait for it on its own thread so it never lingers as a zombie.
+                        std::thread::spawn(move || {
+                            let _ = child.wait();
+                        });
+                    }
+                    Err(e) => {
+                        tracing::warn!("could not start {}: {e}", editor.display());
+                        self.notice = Some("The snip editor could not be opened.".into());
+                    }
+                }
+            }
             Message::EditToggle => {
                 self.edit_open = !self.edit_open;
                 self.slideshow = false;
@@ -4009,6 +4053,11 @@ impl App {
                     .name(if self.edit_open { "Close the edit buttons" } else { "Edit" })
                     .on_press(Message::EditToggle)
             }))
+            .push_maybe((!vaulted && self.markup_editor.is_some()).then(|| {
+                button::icon(icon::from_name("draw-freehand-symbolic"))
+                    .name("Mark up in the snip editor")
+                    .on_press(Message::MarkUp)
+            }))
             .push(
                 button::icon(icon::from_name(if self.fullscreen { "view-restore-symbolic" } else { "view-fullscreen-symbolic" }))
                     .name(if self.fullscreen { "Leave full screen" } else { "Full screen" })
@@ -4219,6 +4268,29 @@ mod rename_tests {
         assert!(!base.join(APP_ID).join("favorites.json").exists());
         // Nothing to move is fine too.
         move_photos_folders(&[base.join("missing")]);
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn mark_up_finds_only_an_executable_editor() {
+        use std::os::unix::fs::PermissionsExt;
+        let base = scratch("markup");
+        let (plain, exec) = (base.join("plain"), base.join("exec"));
+        std::fs::create_dir_all(&plain).unwrap();
+        std::fs::create_dir_all(&exec).unwrap();
+        std::fs::write(plain.join("tool"), "").unwrap();
+        std::fs::write(exec.join("tool"), "#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(exec.join("tool"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::fs::create_dir_all(exec.join("dir-tool")).unwrap();
+        let path = std::env::join_paths([plain.clone(), exec.clone()]).unwrap();
+        let found = find_in_path("tool", &path);
+        let dir = find_in_path("dir-tool", &path);
+        let missing = find_in_path("no-such-tool", &path);
+        let relative = find_in_path("tool", std::ffi::OsStr::new("exec"));
+        assert_eq!(found, Some(exec.join("tool")));
+        assert_eq!(dir, None);
+        assert_eq!(missing, None);
+        assert_eq!(relative, None);
         std::fs::remove_dir_all(&base).unwrap();
     }
 }

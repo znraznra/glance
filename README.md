@@ -21,7 +21,7 @@ Glance shows the pictures in your usual folders as a gallery grouped by date, an
 - **Gallery.** Grouped by year, month or day, square or own-proportion tiles, a size slider down to a reel, Favorites, Recents, Screenshots and Animated GIFs.
 - **Your folders.** Pictures, Downloads, Desktop and Documents, plus any folder you add.
 - **Albums.** Make, rename and delete albums. Removing a photo from an album never deletes the file.
-- **Viewer.** Previous and next, filmstrip, full screen, slideshow, turn left or right, simple edits saved as a copy, Rename, Delete (to the Recycle Bin) and Open file location.
+- **Viewer.** Previous and next, filmstrip, full screen, slideshow, turn left or right, simple edits saved as a copy, Mark up in Lapin UX's snip editor when it is installed, Rename, Delete (to the Recycle Bin) and Open file location.
 - **Hidden.** Hide pictures from every other section. With a password, hidden pictures are encrypted on disk.
 - Follows the system's light or dark theme.
 

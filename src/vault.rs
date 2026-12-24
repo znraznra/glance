@@ -1,6 +1,7 @@
 //! The Hidden vault: pictures kept encrypted on disk.
 //!
-//! Layout, in `~/.local/share/dev.lapinux.Photos/vault/`:
+//! Layout, in `~/.local/share/dev.lapinux.Glance/vault/` (moved there from
+//! `dev.lapinux.Photos` on start, see `move_photos_folders`):
 //!
 //! * `vault.json`: a random salt, the Argon2id cost, and the vault key
 //!   (a random 32-byte key) sealed with a key made from the password. A wrong
@@ -75,6 +76,8 @@ pub struct Entry {
     pub modified: u64,
 }
 
+// Bound into every sealed file, so they keep the name the app had when vaults
+// were first made. Changing them would lock everyone out of their pictures.
 const KEY_AAD: &[u8] = b"lapin-ux-photos vault key v1";
 const INDEX_AAD: &[u8] = b"lapin-ux-photos vault index v1";
 

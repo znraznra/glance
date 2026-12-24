@@ -1,11 +1,13 @@
 [Desktop Entry]
 SingleMainWindow=true
 Type=Application
-Name=Photos
+Name=Glance
+GenericName=Photo Viewer
 Comment=Browse and view your pictures, offline
-Exec=lapin-ux-photos %f
+Exec=glance %f
 Icon=folder-pictures
 Categories=Graphics;Viewer;
+Keywords=photos;pictures;images;gallery;viewer;slideshow;
 MimeType=image/jpeg;image/png;image/webp;image/bmp;image/gif;
 StartupNotify=true
-StartupWMClass=dev.lapinux.Photos
+StartupWMClass=dev.lapinux.Glance

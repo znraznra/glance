@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Photos (#74): an offline picture app. The front end is a Gallery (all photos
+//! Glance (#1): an offline picture app, called Photos while it was part of
+//! Lapin UX. The front end is a Gallery (all photos
 //! grouped by date, Favorites, Recents) with a toolbar for the source folder,
-//! grid style, grouping, preview size and selection (#203); opening a photo, or
+//! grid style, grouping, preview size and selection (#5); opening a photo, or
 //! clicking an image in Files, shows it in a single-image viewer with a floating
-//! toolbar and a filmstrip. Both follow the system theme (#200). Nothing leaves the
+//! toolbar and a filmstrip. Both follow the system theme (#2). Nothing leaves the
 //! computer: no cloud, no accounts, no network.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -22,7 +23,10 @@ use futures::StreamExt;
 
 mod vault;
 
-const APP_ID: &str = "dev.lapinux.Photos";
+const APP_ID: &str = "dev.lapinux.Glance";
+/// The app ID Glance had while it was Photos, inside Lapin UX. Its folders are
+/// moved to the new name on start (`move_photos_folders`).
+const OLD_APP_ID: &str = "dev.lapinux.Photos";
 /// Longest side of a loaded thumbnail. One size serves every slider step (it is
 /// scaled on screen, never decoded again), and the picture keeps its proportions.
 const THUMB: u32 = 240;
@@ -88,7 +92,7 @@ impl Section {
     }
 }
 
-/// The picture folders Photos looks in. The source drop-down picks one of them,
+/// The picture folders Glance looks in. The source drop-down picks one of them,
 /// or all (`None`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Folder {
@@ -340,8 +344,8 @@ fn still_viewing(path: &Path) -> bool {
 }
 
 const ALBUMS_UNSAVED: &str = "Your albums could not be saved, so the change was not kept.";
-static LOCK_ID: std::sync::LazyLock<widget::Id> = std::sync::LazyLock::new(|| widget::Id::new("lapin-ux-photos-lock"));
-static NEW_ALBUM_ID: std::sync::LazyLock<widget::Id> = std::sync::LazyLock::new(|| widget::Id::new("lapin-ux-photos-new-album"));
+static LOCK_ID: std::sync::LazyLock<widget::Id> = std::sync::LazyLock::new(|| widget::Id::new("glance-lock"));
+static NEW_ALBUM_ID: std::sync::LazyLock<widget::Id> = std::sync::LazyLock::new(|| widget::Id::new("glance-new-album"));
 const FAVORITES_UNSAVED: &str = "Your favorites could not be saved, so the change was not kept.";
 
 struct App {
@@ -472,7 +476,7 @@ fn favorites_file() -> Option<PathBuf> {
     store_file("favorites")
 }
 
-/// A saved list of photo paths (`<name>.json` in Photos' own config folder).
+/// A saved list of photo paths (`<name>.json` in Glance's own config folder).
 fn store_file(name: &str) -> Option<PathBuf> {
     Some(dirs::config_dir()?.join(APP_ID).join(format!("{name}.json")))
 }
@@ -489,11 +493,11 @@ fn try_load_set(name: &str) -> std::io::Result<HashSet<PathBuf>> {
 /// reached through (symlink, `..`, a second folder that points at the same
 /// place). A picture that cannot be resolved keeps the path it was found at.
 fn store_path_text(name: &str) -> String {
-    store_file(name).map(|p| p.display().to_string()).unwrap_or_else(|| format!("{name}.json in Photos' config folder"))
+    store_file(name).map(|p| p.display().to_string()).unwrap_or_else(|| format!("{name}.json in Glance's config folder"))
 }
 
 fn hidden_unreadable_msg() -> String {
-    format!("The list of hidden photos could not be read, so no pictures are shown. Fix or remove {}, then start Photos again.", store_path_text("hidden"))
+    format!("The list of hidden photos could not be read, so no pictures are shown. Fix or remove {}, then start Glance again.", store_path_text("hidden"))
 }
 
 fn photo_key(path: &Path) -> PathBuf {
@@ -560,7 +564,7 @@ fn set_favorite(path: &Path, on: bool) -> std::io::Result<HashSet<PathBuf>> {
 }
 
 /// Stars or unstars photos and returns the list as saved. The list is read
-/// again under a lock first, so two Photos windows never undo each other's change.
+/// again under a lock first, so two Glance windows never undo each other's change.
 fn set_favorites(paths: &[PathBuf], on: bool) -> std::io::Result<HashSet<PathBuf>> {
     set_in("favorites", paths, on)
 }
@@ -691,7 +695,7 @@ fn save_pref(key: &str, value: serde_json::Value) {
         written
     })();
     if let Err(e) = result {
-        tracing::warn!("could not save Photos settings: {e}");
+        tracing::warn!("could not save Glance settings: {e}");
     }
 }
 
@@ -725,7 +729,7 @@ fn vault_task(job: impl FnOnce() -> Result<VaultOutcome, String> + Send + 'stati
 }
 
 fn vault_folder() -> Result<&'static Path, String> {
-    vault::default_dir().map(|d| d.as_path()).ok_or_else(|| "Photos has no folder to keep the vault in.".to_string())
+    vault::default_dir().map(|d| d.as_path()).ok_or_else(|| "Glance has no folder to keep the vault in.".to_string())
 }
 
 fn vault_open_key() -> Result<vault::Key, String> {
@@ -1196,7 +1200,7 @@ fn transformable(path: &Path, ext: &str) -> bool {
     is_still(path, guess)
 }
 
-/// One rotate or edit at a time on this account, across Photos windows, so two
+/// One rotate or edit at a time on this account, across Glance windows, so two
 /// of them never rewrite the same picture at once. Released when dropped.
 fn transform_lock_in(dir: &Path) -> std::io::Result<std::fs::File> {
     std::fs::create_dir_all(dir)?;
@@ -1765,7 +1769,7 @@ impl App {
         let thumbs = self.want_thumbs(near);
         let name = file_name(&path);
         let title = match self.core.main_window_id() {
-            Some(id) => self.set_window_title(format!("{name} - Photos"), id),
+            Some(id) => self.set_window_title(format!("{name} - Glance"), id),
             None => Task::none(),
         };
         let full = self.want_full(path);
@@ -1866,7 +1870,7 @@ impl App {
         self.hidden.contains(&p.key) || self.hidden.contains(&p.path)
     }
 
-    /// Reads the Hidden list again: another Photos window may have hidden or
+    /// Reads the Hidden list again: another Glance window may have hidden or
     /// unhidden pictures since this one started.
     fn sync_lock(&mut self) {
         // Another window may have hidden or unhidden pictures, or left the file
@@ -2052,7 +2056,7 @@ impl App {
             Task::none()
         };
         let title = match self.core.main_window_id() {
-            Some(id) => self.set_window_title("Photos".into(), id),
+            Some(id) => self.set_window_title("Glance".into(), id),
             None => Task::none(),
         };
         let windowed = match self.core.main_window_id() {
@@ -2156,7 +2160,7 @@ impl cosmic::Application for App {
             action_error: None,
         };
         let title = match app.core.main_window_id() {
-            Some(id) => app.set_window_title("Photos".into(), id),
+            Some(id) => app.set_window_title("Glance".into(), id),
             None => Task::none(),
         };
         let scan = app.scan_task();
@@ -2164,7 +2168,7 @@ impl cosmic::Application for App {
     }
 
     fn header_start(&self) -> Vec<Element<'_, Message>> {
-        vec![lapin_ux_ui::title_bar("folder-pictures", "Photos")]
+        vec![lapin_ux_ui::title_bar("folder-pictures", "Glance")]
     }
 
     fn subscription(&self) -> Subscription<Message> {
@@ -2460,7 +2464,7 @@ impl cosmic::Application for App {
                         tracing::warn!("could not save albums: {e}");
                         self.albums_unsaved = true;
                         self.notice = Some(format!(
-                            "The photos could not be added to \"{name}\", because Photos could not save the album. Your selection is kept."
+                            "The photos could not be added to \"{name}\", because Glance could not save the album. Your selection is kept."
                         ));
                     }
                 }
@@ -2779,7 +2783,7 @@ impl cosmic::Application for App {
                     }
                     Err(e) => {
                         tracing::warn!("could not save folders: {e}");
-                        self.notice = Some("The folder could not be added, because Photos could not save it. Nothing changed.".to_string());
+                        self.notice = Some("The folder could not be added, because Glance could not save it. Nothing changed.".to_string());
                     }
                 }
             }
@@ -3309,7 +3313,7 @@ impl cosmic::Application for App {
                 self.overlay = None;
                 if let Some(dir) = self.viewing.as_deref().and_then(Path::parent).map(Path::to_path_buf) {
                     // Waited for in a task, so the finished helper is reaped and
-                    // never lingers as a zombie while Photos stays open.
+                    // never lingers as a zombie while Glance stays open.
                     let visit = self.visit;
                     return Task::future(async move {
                         match tokio::process::Command::new("xdg-open").arg(&dir).status().await {
@@ -3335,7 +3339,7 @@ impl cosmic::Application for App {
                 // then must star (and unstar) the file it points to now.
                 let key = photo_key(&path);
                 let on = !self.favorites.contains(&key);
-                // A full disk or a read-only home must not end the program (#174).
+                // A full disk or a read-only home must not end the program (znraznra/lapin-ux#174).
                 match set_favorite(&key, on) {
                     // The saved list already holds changes made in other windows.
                     Ok(saved) => {
@@ -4126,12 +4130,52 @@ impl App {
     }
 }
 
+/// Glance was called Photos inside Lapin UX and kept its settings (favorites,
+/// albums, the hidden list, added folders) and the Hidden vault in
+/// `dev.lapinux.Photos` folders. Move each one to Glance's own name, so nothing
+/// is lost. A folder already at the new name is never replaced: the old one then
+/// stays where it is, and a warning says so.
+fn move_photos_folders(bases: &[PathBuf]) {
+    use rustix::fs::{renameat_with, RenameFlags, CWD};
+    use rustix::io::Errno;
+    for base in bases {
+        let (old, new) = (base.join(OLD_APP_ID), base.join(APP_ID));
+        // A link at the old name is moved as the link, never followed.
+        if std::fs::symlink_metadata(&old).is_err() {
+            continue;
+        }
+        let moved = match renameat_with(CWD, &old, CWD, &new, RenameFlags::NOREPLACE) {
+            // No atomic no-replace rename on this file system: check first.
+            Err(e) if e == Errno::INVAL || e == Errno::NOSYS || e == Errno::OPNOTSUPP => {
+                if std::fs::symlink_metadata(&new).is_ok() {
+                    Err(std::io::ErrorKind::AlreadyExists.into())
+                } else {
+                    std::fs::rename(&old, &new)
+                }
+            }
+            r => r.map_err(std::io::Error::from),
+        };
+        match moved {
+            Ok(()) => tracing::info!("moved {} to {}", old.display(), new.display()),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => tracing::warn!(
+                "{} is left as it is, because {} already exists",
+                old.display(),
+                new.display()
+            ),
+            Err(e) => tracing::warn!("could not move {} to {}: {e}", old.display(), new.display()),
+        }
+    }
+}
+
 fn main() -> cosmic::iced::Result {
-    lapin_ux_core::crash::install("lapin-ux-photos");
+    lapin_ux_core::crash::install("glance");
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "warn".into()))
-        .log_internal_errors(false) // #174: a full disk must not end the program
+        .log_internal_errors(false) // znraznra/lapin-ux#174: a full disk must not end the program
         .init();
+    if let (Some(config), Some(data)) = (dirs::config_dir(), dirs::data_dir()) {
+        move_photos_folders(&[config, data]);
+    }
     let start = std::env::args_os().nth(1).map(PathBuf::from);
     cosmic::app::run::<App>(
         Settings::default()
@@ -4139,6 +4183,44 @@ fn main() -> cosmic::iced::Result {
             .size_limits(cosmic::iced::Limits::NONE.min_width(640.0).min_height(420.0)),
         start,
     )
+}
+
+#[cfg(test)]
+mod rename_tests {
+    use super::*;
+
+    fn scratch(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("glance-test-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn old_photos_folders_move_to_glance() {
+        let base = scratch("move");
+        std::fs::create_dir_all(base.join(OLD_APP_ID).join("vault")).unwrap();
+        std::fs::write(base.join(OLD_APP_ID).join("favorites.json"), "[]").unwrap();
+        move_photos_folders(std::slice::from_ref(&base));
+        assert!(!base.join(OLD_APP_ID).exists());
+        assert!(base.join(APP_ID).join("favorites.json").is_file());
+        assert!(base.join(APP_ID).join("vault").is_dir());
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn an_existing_glance_folder_is_never_replaced() {
+        let base = scratch("keep");
+        std::fs::create_dir_all(base.join(OLD_APP_ID)).unwrap();
+        std::fs::write(base.join(OLD_APP_ID).join("favorites.json"), "old").unwrap();
+        std::fs::create_dir_all(base.join(APP_ID)).unwrap();
+        move_photos_folders(std::slice::from_ref(&base));
+        assert_eq!(std::fs::read_to_string(base.join(OLD_APP_ID).join("favorites.json")).unwrap(), "old");
+        assert!(!base.join(APP_ID).join("favorites.json").exists());
+        // Nothing to move is fine too.
+        move_photos_folders(&[base.join("missing")]);
+        std::fs::remove_dir_all(&base).unwrap();
+    }
 }
 
 #[cfg(test)]
